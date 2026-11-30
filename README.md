@@ -1,5 +1,12 @@
 # DataPulse Analytics Ingestion Stack
 
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat&logo=redis&logoColor=white)
+![Nginx](https://img.shields.io/badge/Nginx-009639?style=flat&logo=nginx&logoColor=white)
+[![CI](https://github.com/umair935/datapulse-docker/actions/workflows/ci.yml/badge.svg)](https://github.com/umair935/datapulse-docker/actions/workflows/ci.yml)
+
 A containerized multi-tier web analytics ingestion service, started with one command.
 
 ## Architecture
@@ -32,9 +39,9 @@ curl -X POST localhost:8080/events -H "Content-Type: application/json" \
 curl localhost:8080/stats
 ```
 
-## What was fixed (and how)
+## Hardening
 
-| Problem                        | Solution |
+| Concern                        | Approach |
 |--------------------------------|----------|
 | Crashes on startup             | Healthchecks on postgres, redis and api; `depends_on: condition: service_healthy`; `restart: unless-stopped`; worker retries the DB connection |
 | Images over 1.2 GB             | `python:3.12-slim` base, multi-stage builds, `--no-cache-dir`, `.dockerignore`. API ~214 MB, worker ~192 MB |
@@ -43,6 +50,16 @@ curl localhost:8080/stats
 | Runs as root                   | api and worker run as non-root `appuser` (uid 1000) |
 
 ## Project layout
+
+```
+api/            FastAPI service: POST /events queues to Redis, GET /stats reads Postgres
+worker/         consumes the Redis queue and writes events to Postgres
+db/init.sql     events table, applied on first start
+nginx/          reverse proxy, the only service published to the host
+docker-compose.yml
+```
+
+Malformed events are moved to an `events:dead` list in Redis instead of crashing the worker, and the worker reconnects and re-queues the event if the database connection drops.
 
 ## Useful commands
 

@@ -7,13 +7,13 @@ from pydantic import BaseModel
 
 app = FastAPI(title="DataPulse API")
 
-# Host names ke defaults Docker Compose ke service names hain
+# Host defaults match the Docker Compose service names
 r = redis.Redis(host=os.getenv("REDIS_HOST", "redis"), port=6379, decode_responses=True)
 
 
 def get_db():
-    # Password ka default NAHI hai, aur yeh jaan boojh kar hai:
-    # agar env mein na mile to app KeyError de kar band ho jaye
+    # No default for credentials on purpose: fail fast with KeyError
+    # if the environment is not configured.
     return psycopg2.connect(
         host=os.getenv("POSTGRES_HOST", "postgres"),
         dbname=os.environ["POSTGRES_DB"],

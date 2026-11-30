@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare env and secret
+        run: |
+          cp .env.example .env
+          mkdir -p secrets
+          openssl rand -base64 24 | tr -d '\n' > secrets/postgres_password.txt
+          chmod 644 secrets/postgres_password.txt
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build and start
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Smoke test
+        run: |
+          curl -fsS -X POST localhost:8080/events -H "Content-Type: application/json" \
+               -d '{"site":"ci.test","page":"/"}'
+          for i in $(seq 1 10); do
+            total=$(curl -fsS localhost:8080/stats | python3 -c 'import sys,json; print(json.load(sys.stdin)["total_events"])')
+            [ "$total" -ge 1 ] && echo "stored $total event(s)" && exit 0
+            sleep 2
+          done
+          echo "event was not stored" && exit 1
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
